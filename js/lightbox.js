@@ -57,16 +57,28 @@
     if (!rv.raf) rv.raf = requestAnimationFrame(revealLoop);
   }
 
+  function pointPos(e) {
+    var t = e.touches && e.touches[0];
+    return t ? t : e;
+  }
+
   function onFigureMove(e) {
     if (!figure || !reveal) return;
+    var p = pointPos(e);
+    if (!p) return;
     var r = figure.getBoundingClientRect();
-    rv.tx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-    rv.ty = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+    rv.tx = Math.max(0, Math.min(1, (p.clientX - r.left) / r.width));
+    rv.ty = Math.max(0, Math.min(1, (p.clientY - r.top) / r.height));
     rv.target = Math.min(r.width, r.height) * 0.34;
     wakeReveal();
   }
 
   function onFigureLeave() {
+    rv.target = 0;
+    wakeReveal();
+  }
+
+  function onTouchEnd() {
     rv.target = 0;
     wakeReveal();
   }
@@ -158,11 +170,12 @@
 
   /* ── OPEN / CLOSE ───────────────────────────────────────── */
   function open() {
-    if (isOpen || !supportsDialog) return;
+    if (isOpen) return;
     lastFocus = document.activeElement;
     isOpen = true;
     dlg.classList.add('is-open');
-    dlg.showModal();
+    if (supportsDialog) dlg.showModal();
+    else dlg.setAttribute('open', '');   // eski brauzer / mobil WebView fallback
     document.documentElement.classList.add('lb-lock');
     try { document.body.setAttribute('data-swim', 'off'); } catch (e) {}
 
@@ -179,7 +192,8 @@
     if (!isOpen) return;
     isOpen = false;
     dlg.classList.remove('is-open');
-    try { dlg.close(); } catch (e) {}
+    if (supportsDialog) { try { dlg.close(); } catch (e) {} }
+    else dlg.removeAttribute('open');
     document.documentElement.classList.remove('lb-lock');
     try { document.body.removeAttribute('data-swim'); } catch (e) {}
     stopStars();
@@ -192,6 +206,10 @@
   if (figure) {
     figure.addEventListener('pointermove', onFigureMove, { passive: true });
     figure.addEventListener('pointerleave', onFigureLeave, { passive: true });
+    figure.addEventListener('touchstart', onFigureMove, { passive: false });
+    figure.addEventListener('touchmove', onFigureMove, { passive: false });
+    figure.addEventListener('touchend', onTouchEnd, { passive: true });
+    figure.addEventListener('touchcancel', onTouchEnd, { passive: true });
   }
 
   trigger.addEventListener('click', function (e) {
